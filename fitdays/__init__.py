@@ -18,6 +18,7 @@ on the account.
 
 from .client import FitdaysClient, TokenUpdatedCallback
 from .plus import FitdaysPlusClient, PlusTokenUpdatedCallback
+from .v2 import FitdaysV2Client, V2TokenUpdatedCallback
 from .constants import (
     API_BASES,
     APP_VERSION,
@@ -28,6 +29,8 @@ from .constants import (
     PLUS_API_BASES,
     PLUS_APP_VERSION,
     PLUS_DEFAULT_API_BASE,
+    V2_API_BASES,
+    V2_APP_VERSION,
 )
 from .exceptions import (
     FitdaysAPIError,
@@ -43,11 +46,12 @@ from .models import (
     Session,
     SyncResult,
     UserProfile,
+    V2Session,
 )
 from .plus_signing import plus_access_code, plus_access_sign, plus_headers
 from .signing import hash_password, signed_query
 
-__version__ = "1.1.0"
+__version__ = "1.2.0"
 
 __all__ = [
     # Main client
@@ -55,6 +59,8 @@ __all__ = [
     "TokenUpdatedCallback",
     "FitdaysPlusClient",
     "PlusTokenUpdatedCallback",
+    "FitdaysV2Client",
+    "V2TokenUpdatedCallback",
     # Session / auth
     "Session",
     "hash_password",
@@ -63,6 +69,7 @@ __all__ = [
     "plus_access_code",
     "plus_access_sign",
     "plus_headers",
+    "V2Session",
     # Exceptions
     "FitdaysError",
     "FitdaysAPIError",
@@ -84,4 +91,6 @@ __all__ = [
     "PLUS_API_BASES",
     "PLUS_APP_VERSION",
     "PLUS_DEFAULT_API_BASE",
+    "V2_API_BASES",
+    "V2_APP_VERSION",
 ]

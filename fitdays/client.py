@@ -27,6 +27,7 @@ import aiohttp
 
 from .constants import (
     AUTH_ERROR_CODES,
+    LEGACY_ACCOUNT_MIGRATED_CODE,
     DEFAULT_API_BASE,
     DEFAULT_COUNTRY,
     DEFAULT_HEADERS,
@@ -267,6 +268,12 @@ class FitdaysClient:
             return data if isinstance(data, dict) else {}
 
         message = payload.get("msg") or f"Fitdays API error (code {code})"
+
+        if code == LEGACY_ACCOUNT_MIGRATED_CODE:
+            raise FitdaysAuthError(
+                f"The Fitdays 2.0 app moved this account to its new cloud (code {code}). "
+                "Use FitdaysV2Client for it"
+            )
 
         if authenticated and allow_relogin and self._looks_like_auth_error(code, payload):
             if self.session.can_relogin:

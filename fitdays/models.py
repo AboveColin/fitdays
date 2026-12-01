@@ -183,6 +183,52 @@ class PlusSession:  # pylint: disable=too-many-instance-attributes
 
 
 @dataclass
+class V2Session:  # pylint: disable=too-many-instance-attributes
+    """
+    Stored state for an account on the Fitdays 2.0 cloud.
+
+    The login hands out an access token (12 hours) and a refresh token (1
+    year). A refresh rotates both, so the caller must store the session again
+    each time ``token_updated`` fires. No password digest is kept: a new login
+    signs the phone app out, so the client never logs in on its own.
+    """
+
+    access_token: Optional[str] = None
+    access_token_expires_at: Optional[int] = None
+    refresh_token: Optional[str] = None
+    refresh_token_expires_at: Optional[int] = None
+    account_id: Optional[str] = None
+    email: Optional[str] = None
+    client_id: Optional[str] = None
+    api_base: Optional[str] = None
+    country: Optional[str] = None
+    language: Optional[str] = None
+    timezone: Optional[str] = None
+
+    def to_dict(self) -> dict[str, Any]:
+        """Serialise for persistent storage."""
+        return {
+            "access_token": self.access_token,
+            "access_token_expires_at": self.access_token_expires_at,
+            "refresh_token": self.refresh_token,
+            "refresh_token_expires_at": self.refresh_token_expires_at,
+            "account_id": self.account_id,
+            "email": self.email,
+            "client_id": self.client_id,
+            "api_base": self.api_base,
+            "country": self.country,
+            "language": self.language,
+            "timezone": self.timezone,
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> "V2Session":
+        """Rebuild from a previously stored dict."""
+        data = data or {}
+        return cls(**{name: data.get(name) for name in cls().to_dict()})
+
+
+@dataclass
 class UserProfile:
     """
     One member profile on the account.
@@ -239,6 +285,23 @@ class UserProfile:
             target_weight_kg=_positive(_num(payload.get("target_weight"))),
             people_type=_int(payload.get("people_type")),
             photo=payload.get("avatar") or None,
+            raw=payload,
+        )
+
+    @classmethod
+    def from_v2_api(cls, payload: dict[str, Any],
+                    account_id: Optional[str] = None) -> "UserProfile":
+        """
+        Build a :class:`UserProfile` from a Fitdays 2.0 ``user/getList`` row.
+
+        The member id ``accountUserId`` lands in ``suid``, like the other
+        backends. The row's own ``accountId`` wins over ``account_id``.
+        """
+        payload = payload or {}
+        return cls(
+            suid=_int(payload.get("accountUserId")),
+            uid=_int(payload.get("accountId") or account_id),
+            nickname=payload.get("nickname") or None,
             raw=payload,
         )
 
@@ -313,6 +376,21 @@ class ScaleDevice:  # pylint: disable=too-many-instance-attributes
             device_type=_int(payload.get("device_type")),
             firmware_version=payload.get("firmware_ver") or None,
             hardware_version=payload.get("hardware_ver") or None,
+            raw=payload,
+        )
+
+
+    @classmethod
+    def from_v2_api(cls, payload: dict[str, Any]) -> "ScaleDevice":
+        """Build a :class:`ScaleDevice` from a Fitdays 2.0 ``device/getList`` row."""
+        payload = payload or {}
+        device_id = payload.get("iotDeviceId")
+        return cls(
+            device_id=str(device_id) if device_id not in (None, "") else None,
+            name=payload.get("bleName") or payload.get("model") or None,
+            mac=payload.get("mac") or None,
+            serial=payload.get("sn") or None,
+            model=payload.get("model") or None,
             raw=payload,
         )
 
@@ -428,6 +506,47 @@ class Measurement:  # pylint: disable=too-many-instance-attributes
             height_cm=_positive(_num(payload.get("height"))),
             device_id=payload.get("device_id") or None,
             data_id=payload.get("data_id") or None,
+            raw=payload,
+        )
+
+    @classmethod
+    def from_v2_api(cls, payload: dict[str, Any]) -> "Measurement":
+        """
+        Build a :class:`Measurement` from a Fitdays 2.0 ``measureRecord`` row.
+
+        The row carries the weight. Body composition sits in
+        ``bodyCompositionInfo``, which the server only includes when the
+        request names it in ``fields``. Its percentages are percent and its
+        ``*Mass`` keys kilograms. The shape of ``hrInfo`` is not documented,
+        so heart rate stays on ``raw``.
+        """
+        payload = payload or {}
+        composition = payload.get("bodyCompositionInfo")
+        composition = composition if isinstance(composition, dict) else {}
+
+        def metric(key: str, digits: int = 1) -> Optional[float]:
+            return _round(_positive(_num(composition.get(key))), digits)
+
+        device_id = payload.get("iotDeviceId")
+        record_id = payload.get("recordId")
+        return cls(
+            suid=_int(payload.get("accountUserId")),
+            measured_at=_dt(payload.get("dataAt")),
+            weight_kg=_round(_positive(_num(payload.get("weight")))),
+            weight_lb=_round(_positive(_num(payload.get("weightLb")))),
+            bmi=metric("bmi"),
+            body_fat_pct=metric("bodyFat"),
+            subcutaneous_fat_pct=metric("subcutaneousFat"),
+            visceral_fat=metric("visceralFat"),
+            muscle_pct=metric("muscle"),
+            skeletal_muscle_pct=metric("skeletalMuscle"),
+            bone_mass_kg=metric("boneMass", 2),
+            body_water_pct=metric("water"),
+            protein_pct=metric("protein"),
+            bmr=_int(metric("bmr")),
+            body_age=_int(metric("physicalAge")),
+            device_id=str(device_id) if device_id not in (None, "") else None,
+            data_id=str(record_id) if record_id not in (None, "") else None,
             raw=payload,
         )
 
@@ -553,6 +672,37 @@ class SyncResult:
                 if isinstance(device, dict)
             ],
             raw=payload,
+        )
+
+    @classmethod
+    def from_v2_api(
+        cls,
+        records: list[dict[str, Any]],
+        users: Optional[list[dict[str, Any]]] = None,
+        devices: Optional[list[dict[str, Any]]] = None,
+        account_id: Optional[str] = None,
+    ) -> "SyncResult":
+        """Build a :class:`SyncResult` from Fitdays 2.0 list rows."""
+        measurements = [
+            Measurement.from_v2_api(row) for row in (records or []) if isinstance(row, dict)
+        ]
+        measurements.sort(
+            key=lambda m: m.measured_at or datetime.min.replace(tzinfo=timezone.utc),
+            reverse=True,
+        )
+        return cls(
+            measurements=measurements,
+            profiles=[
+                UserProfile.from_v2_api(user, account_id)
+                for user in (users or [])
+                if isinstance(user, dict)
+            ],
+            devices=[
+                ScaleDevice.from_v2_api(device)
+                for device in (devices or [])
+                if isinstance(device, dict)
+            ],
+            raw={"records": records, "users": users, "devices": devices},
         )
 
     def for_profile(self, suid: Optional[int]) -> list[Measurement]:

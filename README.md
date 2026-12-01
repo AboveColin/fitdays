@@ -65,6 +65,48 @@ response yet. The body-composition values beyond weight, BMI, body fat and
 impedance are read from the `body_composition` object the app stores in each
 weigh-in's `ext` field. Reports with real data are welcome.
 
+## Fitdays 2.0
+
+The Fitdays 2.0 app (still package `cn.fitdays.fitdays`, rebuilt in Flutter)
+moves accounts to a new cloud at `eu-api`, `us-api` and `cn-api.fitdays.com`.
+After the move, the old cloud either answers `code 11052` ("upgrade to app 2.0")
+or keeps answering without any weigh-in taken since. `FitdaysClient` turns
+`11052` into a `FitdaysAuthError` that names `FitdaysV2Client`. Use that client
+for migrated accounts:
+
+```python
+from fitdays import FitdaysV2Client
+
+async with await FitdaysV2Client.login(
+    "you@example.com", "hunter2", country="NL", timezone="Europe/Amsterdam"
+) as client:
+    latest = await client.get_latest()
+```
+
+It has the same read methods and returns the same models. Read these first:
+
+* **A login signs the phone app out.** The account allows one session. A login
+  in the phone app ends this client's session in turn. The client therefore
+  never logs in by itself: it keeps the session alive with the refresh token,
+  and when the server rejects that token it raises `FitdaysAuthError`.
+* **Refresh tokens rotate.** The access token lasts 12 hours and the refresh
+  token 1 year, but each refresh replaces both and invalidates the old refresh
+  token. Store the `V2Session` every time `token_updated` fires.
+* **The login finds the region.** Without `api_base`, the login tries the
+  country's home region first (`CN` → cn, `US` → us, others → eu) and moves to
+  the next one when the server answers `20001` (account does not exist).
+* No password digest is stored on the `V2Session`.
+* Heart rate is not mapped yet: the shape of `hrInfo` is unknown, so it stays
+  on `Measurement.raw`. The full `bodyCompositionInfo` (`bodyScore`, `fatMass`,
+  `smi` and so on) is on `raw` too.
+
+The protocol comes from measurements other users posted in
+[HA-Fitdays #11](https://github.com/AboveColin/HA-Fitdays/issues/11) on
+2026-11-30: China and US accounts log in without a request signature. On
+2026-12-01 an unsigned login was sent to all three regions with an account that
+was never migrated, and each answered `20001`, not a signature error. A
+successful login on an EU account has not been tested yet. Reports are welcome.
+
 ## What you get
 
 `get_sync()` returns everything in one round-trip:

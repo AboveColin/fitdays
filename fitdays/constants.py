@@ -91,3 +91,45 @@ PLUS_ACCOUNT_FROZEN_CODE = 11008
 PLUS_LOGIN_ERROR_CODES = frozenset({11000, 11008, 11010, 11022})
 # The app follows a region redirect at most 3 times per request (i0/d.java).
 PLUS_MAX_REGION_REDIRECTS = 3
+
+
+# ----------------------------------------------------------------------
+# Fitdays 2.0 (still package ``cn.fitdays.fitdays``, rewritten in Flutter).
+# Accounts the 2.0 app migrated only see new weigh-ins on this backend. The
+# values below were measured by other users of the API on 2026-11-30 and
+# reported in HA-Fitdays issue #11: China and US accounts log in without
+# ``X-Sign``. An EU login was only probed with an unknown account.
+# ----------------------------------------------------------------------
+
+V2_API_BASES = {
+    "eu": "https://eu-api.fitdays.com",
+    "us": "https://us-api.fitdays.com",
+    "cn": "https://cn-api.fitdays.com",
+}
+V2_DEFAULT_REGION = "eu"
+#: Countries with a known home region. Every other country starts at
+#: :data:`V2_DEFAULT_REGION`, and the login tries the other regions when the
+#: account does not exist there.
+V2_COUNTRY_REGIONS = {"CN": "cn", "US": "us"}
+
+V2_APP_NAME = "Fitdays2"
+V2_APP_VERSION = "2.0.4"
+V2_PACKAGE_NAME = "cn.fitdays.fitdays"
+V2_USER_AGENT = f"Fitdays/{V2_APP_VERSION}"
+V2_DEFAULT_TIMEZONE = "UTC"
+
+#: Rows per page for the paged list endpoints. 50 is the size measured
+#: working in issue #11; larger sizes are untested.
+V2_PAGE_SIZE = 50
+
+V2_ACCOUNT_NOT_FOUND_CODE = 20001
+V2_MISSING_PARAMETER_CODE = 10303
+V2_ACCESS_TOKEN_INVALID_CODE = 10604
+V2_REFRESH_TOKEN_INVALID_CODE = 10605
+#: The access token is renewed this many seconds before ``expireAt``, so a
+#: request never leaves with a token that expires in flight.
+V2_ACCESS_TOKEN_RENEW_MARGIN = 300
+
+#: The legacy cloud answers this code for an account the 2.0 app migrated:
+#: "需升级到2.0以上版本app才能使用" (upgrade to app 2.0 or later).
+LEGACY_ACCOUNT_MIGRATED_CODE = 11052

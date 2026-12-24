@@ -107,6 +107,20 @@ The protocol comes from measurements other users posted in
 was never migrated, and each answered `20001`, not a signature error. A
 successful login on an EU account has not been tested yet. Reports are welcome.
 
+### Tape measurements
+
+The Fitdays 2.0 app also keeps body circumferences. `FitdaysV2Client` reads them:
+
+```python
+for tape in await client.get_body_circumferences():  # newest first
+    print(tape.measured_at, tape.suid, tape.waist_cm, tape.hip_cm)
+```
+
+A part that was not measured is `None`. The row format comes from
+[HA-Fitdays issue #11](https://github.com/AboveColin/HA-Fitdays/issues/11), where
+@SergioYin documented it and @familymanhq read it from a US account. It has not
+been tested against a live account here.
+
 ## What you get
 
 `get_sync()` returns everything in one round-trip:

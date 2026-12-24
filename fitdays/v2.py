@@ -25,6 +25,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
+from datetime import datetime, timezone
 from typing import Any, Awaitable, Callable, Optional, Union
 
 import aiohttp
@@ -57,7 +58,14 @@ from .exceptions import (
     FitdaysNetworkError,
     FitdaysValidationError,
 )
-from .models import Measurement, ScaleDevice, SyncResult, UserProfile, V2Session
+from .models import (
+    BodyCircumference,
+    Measurement,
+    ScaleDevice,
+    SyncResult,
+    UserProfile,
+    V2Session,
+)
 from .signing import hash_password, md5_upper, new_client_id
 
 _LOGGER = logging.getLogger(__name__)
@@ -69,6 +77,7 @@ REFRESH_PATH = "/api/token/refreshAccessToken"
 WEIGHT_RECORDS_PATH = "/api/app/module/weight/measureRecord/getList"
 PROFILES_PATH = "/api/app/account/user/getList"
 DEVICES_PATH = "/api/app/device/getList"
+CIRCUMFERENCES_PATH = "/api/app/module/bodyCirc/measureRecord/getList"
 
 #: Extra fields for the weigh-in list. The server adds them to the default
 #: row, so one paged call returns every weigh-in with its body composition.
@@ -503,6 +512,19 @@ class FitdaysV2Client:
         """The most recent measurement, optionally for one profile."""
         rows = await self.get_measurements(suid, days)
         return rows[0] if rows else None
+
+    async def get_body_circumferences(self) -> list[BodyCircumference]:
+        """Every set of tape measurements on the account, newest first.
+
+        The app calls this Body Circumference. ``suid`` says whose it is.
+        """
+        rows = await self._all_rows(CIRCUMFERENCES_PATH, {"where": {}})
+        never = datetime.min.replace(tzinfo=timezone.utc)
+        return sorted(
+            (BodyCircumference.from_v2_api(row) for row in rows),
+            key=lambda circumference: circumference.measured_at or never,
+            reverse=True,
+        )
 
     async def get_profiles(self) -> list[UserProfile]:
         """The member profiles on this account."""

@@ -587,6 +587,62 @@ class Measurement:  # pylint: disable=too-many-instance-attributes
         return self.body_fat_pct is None and self.impedance is None
 
 
+#: Attribute -> key in a Fitdays 2.0 ``bodyCirc`` row.
+_CIRCUMFERENCE_KEYS = {
+    "neck_cm": "neck",
+    "shoulder_cm": "shoulder",
+    "chest_cm": "chest",
+    "waist_cm": "waist",
+    "hip_cm": "hip",
+    "head_cm": "head",
+    "left_arm_cm": "lArm",
+    "right_arm_cm": "rArm",
+    "left_thigh_cm": "lThigh",
+    "right_thigh_cm": "rThigh",
+    "left_calf_cm": "lCalf",
+    "right_calf_cm": "rCalf",
+}
+
+
+@dataclass
+class BodyCircumference:  # pylint: disable=too-many-instance-attributes
+    """One set of tape measurements. ``None`` means that part was not measured."""
+
+    suid: Optional[int]
+    measured_at: Optional[datetime]
+    neck_cm: Optional[float] = None
+    shoulder_cm: Optional[float] = None
+    chest_cm: Optional[float] = None
+    waist_cm: Optional[float] = None
+    hip_cm: Optional[float] = None
+    head_cm: Optional[float] = None
+    left_arm_cm: Optional[float] = None
+    right_arm_cm: Optional[float] = None
+    left_thigh_cm: Optional[float] = None
+    right_thigh_cm: Optional[float] = None
+    left_calf_cm: Optional[float] = None
+    right_calf_cm: Optional[float] = None
+    raw: dict[str, Any] = field(default_factory=dict)
+
+    @classmethod
+    def from_v2_api(cls, payload: dict[str, Any]) -> "BodyCircumference":
+        """Build from a Fitdays 2.0 ``bodyCirc/measureRecord/getList`` row.
+
+        The cloud sends 0 for a part that was not measured. ``createdAt`` is a
+        string in these rows, unlike in the weigh-in rows.
+        """
+        payload = payload or {}
+        return cls(
+            suid=_int(payload.get("accountUserId")),
+            measured_at=_dt(payload.get("dataAt")) or _dt(payload.get("createdAt")),
+            raw=payload,
+            **{
+                attribute: _positive(_num(payload.get(key)))
+                for attribute, key in _CIRCUMFERENCE_KEYS.items()
+            },
+        )
+
+
 @dataclass
 class SyncResult:
     """Everything one ``syncFromServer`` call returned."""

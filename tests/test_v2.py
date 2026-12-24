@@ -34,6 +34,7 @@ REFRESH = "token/refreshAccessToken"
 WEIGHTS = "app/module/weight/measureRecord/getList"
 PROFILES = "app/account/user/getList"
 DEVICES = "app/device/getList"
+CIRCUMFERENCES = "app/module/bodyCirc/measureRecord/getList"
 
 
 def token_data(access: str = "access-2", refresh: str = "refresh-2",
@@ -369,6 +370,45 @@ class TestData:
             await v2.get_devices()
         assert caught.value.code == 12345
         assert caught.value.status_code == 400
+
+
+class TestBodyCircumferences:
+    async def test_rows_of_every_page_newest_first(
+        self, api: FakeFitdays, v2: FitdaysV2Client
+    ) -> None:
+        old = {"accountUserId": "2000001", "dataAt": 1700000000, "createdAt": "1700000005",
+               "waist": 84.5, "hip": 0, "lArm": 33, "rArm": 33.5}
+        new = {**old, "dataAt": 1800000000, "waist": 82}
+        api.sequence(
+            CIRCUMFERENCES,
+            {"code": 0, "data": page([old], pages=2)},
+            {"code": 0, "data": page([new], pages=2, current=2)},
+        )
+        newest, oldest = await v2.get_body_circumferences()
+        assert (newest.waist_cm, oldest.waist_cm) == (82, 84.5)
+        assert newest.suid == 2000001
+        assert newest.measured_at.timestamp() == 1800000000
+        assert (newest.left_arm_cm, newest.right_arm_cm) == (33, 33.5)
+        # 0 and a missing key both mean "not measured".
+        assert newest.hip_cm is None
+        assert newest.neck_cm is None
+        assert [body["page"]["current"] for body in api.bodies] == [1, 2]
+
+    async def test_the_creation_time_stands_in_for_a_missing_date(
+        self, api: FakeFitdays, v2: FitdaysV2Client
+    ) -> None:
+        api.envelope(CIRCUMFERENCES, page([
+            {"createdAt": "1800000000", "waist": 80}, {"createdAt": "2027-01-15", "waist": 81}]))
+        dated, undated = await v2.get_body_circumferences()
+        assert dated.measured_at.timestamp() == 1800000000
+        assert undated.measured_at is None
+        assert undated.waist_cm == 81
+
+    async def test_an_account_without_tape_measurements(
+        self, api: FakeFitdays, v2: FitdaysV2Client
+    ) -> None:
+        api.envelope(CIRCUMFERENCES, {"list": [], "page": {"pages": 0}})
+        assert await v2.get_body_circumferences() == []
 
 
 class TestLegacyMigration:

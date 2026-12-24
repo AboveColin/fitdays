@@ -40,6 +40,7 @@ from .exceptions import (
     FitdaysValidationError,
 )
 from .models import (
+    BodyCircumference,
     Measurement,
     PlusSession,
     ScaleDevice,
@@ -51,7 +52,7 @@ from .models import (
 from .plus_signing import plus_access_code, plus_access_sign, plus_headers
 from .signing import hash_password, signed_query
 
-__version__ = "1.2.0"
+__version__ = "1.3.0"
 
 __all__ = [
     # Main client
@@ -78,6 +79,7 @@ __all__ = [
     "FitdaysValidationError",
     # Models
     "Measurement",
+    "BodyCircumference",
     "UserProfile",
     "ScaleDevice",
     "SyncResult",

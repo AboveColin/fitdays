@@ -21,7 +21,8 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-from typing import Any, Awaitable, Callable, Optional, Union
+from typing import Any
+from collections.abc import Awaitable, Callable
 
 import aiohttp
 
@@ -56,7 +57,7 @@ from .plus_signing import (
 
 _LOGGER = logging.getLogger(__name__)
 
-PlusTokenUpdatedCallback = Callable[[PlusSession], Union[None, Awaitable[None]]]
+PlusTokenUpdatedCallback = Callable[[PlusSession], None | Awaitable[None]]
 
 LOGIN_PATH = "/api/account/login"
 SYNC_PATH = "/api/sync/sync_from_server"
@@ -75,8 +76,8 @@ class FitdaysPlusClient:
         self,
         session: PlusSession,
         *,
-        http_session: Optional[aiohttp.ClientSession] = None,
-        token_updated: Optional[PlusTokenUpdatedCallback] = None,
+        http_session: aiohttp.ClientSession | None = None,
+        token_updated: PlusTokenUpdatedCallback | None = None,
         timeout: int = DEFAULT_TIMEOUT,
         device_model: str = DEVICE_MODEL,
     ):
@@ -107,14 +108,14 @@ class FitdaysPlusClient:
         email: str,
         password: str,
         *,
-        http_session: Optional[aiohttp.ClientSession] = None,
-        token_updated: Optional[PlusTokenUpdatedCallback] = None,
+        http_session: aiohttp.ClientSession | None = None,
+        token_updated: PlusTokenUpdatedCallback | None = None,
         country: str = DEFAULT_COUNTRY,
         language: str = DEFAULT_LANGUAGE,
         api_base: str = PLUS_DEFAULT_API_BASE,
         timeout: int = DEFAULT_TIMEOUT,
         device_model: str = DEVICE_MODEL,
-    ) -> "FitdaysPlusClient":
+    ) -> FitdaysPlusClient:
         """
         Authenticate with email + password and return a ready client.
 
@@ -148,13 +149,13 @@ class FitdaysPlusClient:
     @classmethod
     def from_session(
         cls,
-        session: Union[PlusSession, dict[str, Any]],
+        session: PlusSession | dict[str, Any],
         *,
-        http_session: Optional[aiohttp.ClientSession] = None,
-        token_updated: Optional[PlusTokenUpdatedCallback] = None,
+        http_session: aiohttp.ClientSession | None = None,
+        token_updated: PlusTokenUpdatedCallback | None = None,
         timeout: int = DEFAULT_TIMEOUT,
         device_model: str = DEVICE_MODEL,
-    ) -> "FitdaysPlusClient":
+    ) -> FitdaysPlusClient:
         """Rebuild a client from a stored :class:`PlusSession` (or its dict form)."""
         if isinstance(session, dict):
             session = PlusSession.from_dict(session)
@@ -170,7 +171,7 @@ class FitdaysPlusClient:
             device_model=device_model,
         )
 
-    async def __aenter__(self) -> "FitdaysPlusClient":
+    async def __aenter__(self) -> FitdaysPlusClient:
         return self
 
     async def __aexit__(self, *_exc_info: Any) -> None:
@@ -229,13 +230,13 @@ class FitdaysPlusClient:
                     raise FitdaysAPIError("Unexpected response shape from Fitdays+")
                 payload.setdefault("_http_status", response.status)
                 return payload
-        except asyncio.TimeoutError as err:
+        except TimeoutError as err:
             raise FitdaysNetworkError(f"Timeout talking to Fitdays+: {err}") from err
         except aiohttp.ClientError as err:
             raise FitdaysNetworkError(f"Network error talking to Fitdays+: {err}") from err
 
     @staticmethod
-    def _code(payload: dict[str, Any]) -> Optional[int]:
+    def _code(payload: dict[str, Any]) -> int | None:
         """Pull the numeric ``code`` out of an envelope. Fitdays+ sends it as a string."""
         try:
             return int(str(payload.get("code")))
@@ -317,7 +318,7 @@ class FitdaysPlusClient:
         raise FitdaysAPIError(message, code=code,
                               status_code=payload.get("_http_status"))
 
-    async def _relogin(self, stale_token: Optional[str]) -> None:
+    async def _relogin(self, stale_token: str | None) -> None:
         """
         Log in again unless a concurrent request already did.
 
@@ -412,15 +413,15 @@ class FitdaysPlusClient:
 
     async def get_measurements(
         self,
-        suid: Optional[int] = None,
+        suid: int | None = None,
         days: int = DEFAULT_HISTORY_DAYS,
     ) -> list[Measurement]:
         """Measurement history, newest first, optionally for one profile."""
         result = await self.get_sync(days=days)
         return result.for_profile(suid)
 
-    async def get_latest(self, suid: Optional[int] = None,
-                         days: int = DEFAULT_HISTORY_DAYS) -> Optional[Measurement]:
+    async def get_latest(self, suid: int | None = None,
+                         days: int = DEFAULT_HISTORY_DAYS) -> Measurement | None:
         """The most recent measurement, optionally for one profile."""
         result = await self.get_sync(days=days)
         return result.latest(suid)

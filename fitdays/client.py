@@ -21,7 +21,8 @@ import asyncio
 import logging
 import time
 import urllib.parse
-from typing import Any, Awaitable, Callable, Optional, Union
+from typing import Any
+from collections.abc import Awaitable, Callable
 
 import aiohttp
 
@@ -49,7 +50,7 @@ from .signing import hash_password, new_client_id, signed_query
 
 _LOGGER = logging.getLogger(__name__)
 
-TokenUpdatedCallback = Callable[[Session], Union[None, Awaitable[None]]]
+TokenUpdatedCallback = Callable[[Session], None | Awaitable[None]]
 
 
 class FitdaysClient:
@@ -59,8 +60,8 @@ class FitdaysClient:
         self,
         session: Session,
         *,
-        http_session: Optional[aiohttp.ClientSession] = None,
-        token_updated: Optional[TokenUpdatedCallback] = None,
+        http_session: aiohttp.ClientSession | None = None,
+        token_updated: TokenUpdatedCallback | None = None,
         timeout: int = DEFAULT_TIMEOUT,
         device_model: str = DEVICE_MODEL,
     ):
@@ -92,14 +93,14 @@ class FitdaysClient:
         email: str,
         password: str,
         *,
-        http_session: Optional[aiohttp.ClientSession] = None,
-        token_updated: Optional[TokenUpdatedCallback] = None,
+        http_session: aiohttp.ClientSession | None = None,
+        token_updated: TokenUpdatedCallback | None = None,
         country: str = DEFAULT_COUNTRY,
         language: str = DEFAULT_LANGUAGE,
         api_base: str = DEFAULT_API_BASE,
         timeout: int = DEFAULT_TIMEOUT,
         device_model: str = DEVICE_MODEL,
-    ) -> "FitdaysClient":
+    ) -> FitdaysClient:
         """
         Authenticate with email + password and return a ready client.
 
@@ -132,13 +133,13 @@ class FitdaysClient:
     @classmethod
     def from_session(
         cls,
-        session: Union[Session, dict[str, Any]],
+        session: Session | dict[str, Any],
         *,
-        http_session: Optional[aiohttp.ClientSession] = None,
-        token_updated: Optional[TokenUpdatedCallback] = None,
+        http_session: aiohttp.ClientSession | None = None,
+        token_updated: TokenUpdatedCallback | None = None,
         timeout: int = DEFAULT_TIMEOUT,
         device_model: str = DEVICE_MODEL,
-    ) -> "FitdaysClient":
+    ) -> FitdaysClient:
         """Rebuild a client from a stored :class:`Session` (or its dict form)."""
         if isinstance(session, dict):
             session = Session.from_dict(session)
@@ -154,7 +155,7 @@ class FitdaysClient:
             device_model=device_model,
         )
 
-    async def __aenter__(self) -> "FitdaysClient":
+    async def __aenter__(self) -> FitdaysClient:
         return self
 
     async def __aexit__(self, *_exc_info: Any) -> None:
@@ -214,13 +215,13 @@ class FitdaysClient:
                     raise FitdaysAPIError("Unexpected response shape from Fitdays")
                 payload.setdefault("_http_status", response.status)
                 return payload
-        except asyncio.TimeoutError as err:
+        except TimeoutError as err:
             raise FitdaysNetworkError(f"Timeout talking to Fitdays: {err}") from err
         except aiohttp.ClientError as err:
             raise FitdaysNetworkError(f"Network error talking to Fitdays: {err}") from err
 
     @staticmethod
-    def _code(payload: dict[str, Any]) -> Optional[int]:
+    def _code(payload: dict[str, Any]) -> int | None:
         """Pull the numeric ``code`` out of an envelope."""
         code = payload.get("code")
         try:
@@ -294,7 +295,7 @@ class FitdaysClient:
                               status_code=payload.get("_http_status"))
 
     @staticmethod
-    def _looks_like_auth_error(code: Optional[int], payload: dict[str, Any]) -> bool:
+    def _looks_like_auth_error(code: int | None, payload: dict[str, Any]) -> bool:
         """
         Decide whether a non-zero code means "re-authenticate".
 
@@ -306,7 +307,7 @@ class FitdaysClient:
         message = str(payload.get("msg") or "").lower()
         return any(word in message for word in ("token", "login", "登录", "未登录"))
 
-    async def _relogin(self, stale_token: Optional[str]) -> None:
+    async def _relogin(self, stale_token: str | None) -> None:
         """
         Re-authenticate using the stored digest.
 
@@ -402,15 +403,15 @@ class FitdaysClient:
 
     async def get_measurements(
         self,
-        suid: Optional[int] = None,
+        suid: int | None = None,
         days: int = DEFAULT_HISTORY_DAYS,
     ) -> list[Measurement]:
         """Measurement history, newest first, optionally for one profile."""
         result = await self.get_sync(days=days)
         return result.for_profile(suid)
 
-    async def get_latest(self, suid: Optional[int] = None,
-                         days: int = DEFAULT_HISTORY_DAYS) -> Optional[Measurement]:
+    async def get_latest(self, suid: int | None = None,
+                         days: int = DEFAULT_HISTORY_DAYS) -> Measurement | None:
         """The most recent measurement, optionally for one profile."""
         result = await self.get_sync(days=days)
         return result.latest(suid)

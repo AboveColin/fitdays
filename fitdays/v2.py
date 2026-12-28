@@ -25,8 +25,9 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-from datetime import datetime, timezone
-from typing import Any, Awaitable, Callable, Optional, Union
+from datetime import UTC, datetime
+from typing import Any
+from collections.abc import Awaitable, Callable
 
 import aiohttp
 
@@ -70,7 +71,7 @@ from .signing import hash_password, md5_upper, new_client_id
 
 _LOGGER = logging.getLogger(__name__)
 
-V2TokenUpdatedCallback = Callable[[V2Session], Union[None, Awaitable[None]]]
+V2TokenUpdatedCallback = Callable[[V2Session], None | Awaitable[None]]
 
 LOGIN_PATH = "/api/app/account/login"
 REFRESH_PATH = "/api/token/refreshAccessToken"
@@ -135,8 +136,8 @@ class FitdaysV2Client:
         self,
         session: V2Session,
         *,
-        http_session: Optional[aiohttp.ClientSession] = None,
-        token_updated: Optional[V2TokenUpdatedCallback] = None,
+        http_session: aiohttp.ClientSession | None = None,
+        token_updated: V2TokenUpdatedCallback | None = None,
         timeout: int = DEFAULT_TIMEOUT,
         device_model: str = DEVICE_MODEL,
     ):
@@ -169,15 +170,15 @@ class FitdaysV2Client:
         email: str,
         password: str,
         *,
-        http_session: Optional[aiohttp.ClientSession] = None,
-        token_updated: Optional[V2TokenUpdatedCallback] = None,
+        http_session: aiohttp.ClientSession | None = None,
+        token_updated: V2TokenUpdatedCallback | None = None,
         country: str = DEFAULT_COUNTRY,
         language: str = DEFAULT_LANGUAGE,
         timezone: str = V2_DEFAULT_TIMEZONE,
-        api_base: Optional[str] = None,
+        api_base: str | None = None,
         timeout: int = DEFAULT_TIMEOUT,
         device_model: str = DEVICE_MODEL,
-    ) -> "FitdaysV2Client":
+    ) -> FitdaysV2Client:
         """
         Log in with email (or phone number) and password, and return a client.
 
@@ -214,13 +215,13 @@ class FitdaysV2Client:
     @classmethod
     def from_session(
         cls,
-        session: Union[V2Session, dict[str, Any]],
+        session: V2Session | dict[str, Any],
         *,
-        http_session: Optional[aiohttp.ClientSession] = None,
-        token_updated: Optional[V2TokenUpdatedCallback] = None,
+        http_session: aiohttp.ClientSession | None = None,
+        token_updated: V2TokenUpdatedCallback | None = None,
         timeout: int = DEFAULT_TIMEOUT,
         device_model: str = DEVICE_MODEL,
-    ) -> "FitdaysV2Client":
+    ) -> FitdaysV2Client:
         """Rebuild a client from a stored :class:`V2Session` (or its dict form)."""
         if isinstance(session, dict):
             session = V2Session.from_dict(session)
@@ -234,7 +235,7 @@ class FitdaysV2Client:
             device_model=device_model,
         )
 
-    async def __aenter__(self) -> "FitdaysV2Client":
+    async def __aenter__(self) -> FitdaysV2Client:
         return self
 
     async def __aexit__(self, *_exc_info: Any) -> None:
@@ -292,13 +293,13 @@ class FitdaysV2Client:
                     raise FitdaysAPIError("Unexpected response shape from Fitdays 2.0")
                 payload.setdefault("_http_status", response.status)
                 return payload
-        except asyncio.TimeoutError as err:
+        except TimeoutError as err:
             raise FitdaysNetworkError(f"Timeout talking to Fitdays 2.0: {err}") from err
         except aiohttp.ClientError as err:
             raise FitdaysNetworkError(f"Network error talking to Fitdays 2.0: {err}") from err
 
     @staticmethod
-    def _code(payload: dict[str, Any]) -> Optional[int]:
+    def _code(payload: dict[str, Any]) -> int | None:
         """Pull the numeric ``code`` out of an envelope."""
         try:
             return int(str(payload.get("code")))
@@ -306,7 +307,7 @@ class FitdaysV2Client:
             return None
 
     @staticmethod
-    def _api_error(payload: dict[str, Any], code: Optional[int]) -> FitdaysAPIError:
+    def _api_error(payload: dict[str, Any], code: int | None) -> FitdaysAPIError:
         message = payload.get("msg") or f"Fitdays 2.0 API error (code {code})"
         return FitdaysAPIError(message, code=code, status_code=payload.get("_http_status"))
 
@@ -385,7 +386,7 @@ class FitdaysV2Client:
             f"(code {V2_ACCOUNT_NOT_FOUND_CODE} on {', '.join(bases)})"
         )
 
-    async def _refresh(self, stale_access_token: Optional[str]) -> None:
+    async def _refresh(self, stale_access_token: str | None) -> None:
         """
         Trade the refresh token for a new token pair.
 
@@ -449,7 +450,7 @@ class FitdaysV2Client:
     # ------------------------------------------------------------------
 
     async def _all_rows(self, path: str, query: dict[str, Any], *,
-                        stop_before: Optional[int] = None) -> list[dict[str, Any]]:
+                        stop_before: int | None = None) -> list[dict[str, Any]]:
         """
         Walk a paged list until its last page.
 
@@ -500,15 +501,15 @@ class FitdaysV2Client:
 
     async def get_measurements(
         self,
-        suid: Optional[int] = None,
+        suid: int | None = None,
         days: int = DEFAULT_HISTORY_DAYS,
     ) -> list[Measurement]:
         """Measurement history, newest first, optionally for one profile."""
         records = await self.get_weight_records(days)
         return SyncResult.from_v2_api(records).for_profile(suid)
 
-    async def get_latest(self, suid: Optional[int] = None,
-                         days: int = DEFAULT_HISTORY_DAYS) -> Optional[Measurement]:
+    async def get_latest(self, suid: int | None = None,
+                         days: int = DEFAULT_HISTORY_DAYS) -> Measurement | None:
         """The most recent measurement, optionally for one profile."""
         rows = await self.get_measurements(suid, days)
         return rows[0] if rows else None
@@ -519,7 +520,7 @@ class FitdaysV2Client:
         The app calls this Body Circumference. ``suid`` says whose it is.
         """
         rows = await self._all_rows(CIRCUMFERENCES_PATH, {"where": {}})
-        never = datetime.min.replace(tzinfo=timezone.utc)
+        never = datetime.min.replace(tzinfo=UTC)
         return sorted(
             (BodyCircumference.from_v2_api(row) for row in rows),
             key=lambda circumference: circumference.measured_at or never,
@@ -542,7 +543,7 @@ def _page_body(current: int, size: int) -> dict[str, Any]:
     return {"page": {"current": current, "size": size}}
 
 
-def _int_or_none(value: Any) -> Optional[int]:
+def _int_or_none(value: Any) -> int | None:
     try:
         return int(value)
     except (TypeError, ValueError):

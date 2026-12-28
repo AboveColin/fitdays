@@ -7,7 +7,6 @@ tell authentication problems apart from transient network/API errors.
 
 from __future__ import annotations
 
-from typing import Optional
 
 
 class FitdaysError(Exception):
@@ -21,8 +20,8 @@ class FitdaysError(Exception):
 class FitdaysAPIError(FitdaysError):
     """A non-success response from the Fitdays API."""
 
-    def __init__(self, message: str, code: Optional[int] = None,
-                 status_code: Optional[int] = None):
+    def __init__(self, message: str, code: int | None = None,
+                 status_code: int | None = None):
         super().__init__(message)
         self.code = code
         self.status_code = status_code

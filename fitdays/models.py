@@ -10,11 +10,11 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
-from typing import Any, Optional
+from datetime import UTC, datetime
+from typing import Any
 
 
-def _num(value: Any) -> Optional[float]:
+def _num(value: Any) -> float | None:
     """Best-effort float conversion; ``None`` for anything unusable."""
     if value is None or value == "":
         return None
@@ -24,29 +24,29 @@ def _num(value: Any) -> Optional[float]:
         return None
 
 
-def _round(value: Optional[float], digits: int = 2) -> Optional[float]:
+def _round(value: float | None, digits: int = 2) -> float | None:
     """Round, tolerating ``None``. The cloud sends floats like 62.499998092651."""
     return None if value is None else round(value, digits)
 
 
-def _int(value: Any) -> Optional[int]:
+def _int(value: Any) -> int | None:
     """Best-effort int conversion."""
     number = _num(value)
     return None if number is None else int(number)
 
 
-def _positive(value: Optional[float]) -> Optional[float]:
+def _positive(value: float | None) -> float | None:
     """Treat 0 as "not measured" — the API uses it for absent optional metrics."""
     return value if value else None
 
 
-def _dt(value: Any) -> Optional[datetime]:
+def _dt(value: Any) -> datetime | None:
     """Unix seconds -> timezone-aware UTC datetime."""
     seconds = _int(value)
     if not seconds:
         return None
     try:
-        return datetime.fromtimestamp(seconds, tz=timezone.utc)
+        return datetime.fromtimestamp(seconds, tz=UTC)
     except (OverflowError, OSError, ValueError):
         return None
 
@@ -64,7 +64,7 @@ def _parse_ext(value: Any) -> dict[str, Any]:
     return parsed if isinstance(parsed, dict) else {}
 
 
-def _first_number(value: Any) -> Optional[float]:
+def _first_number(value: Any) -> float | None:
     """
     The first value of an impedance list such as ``"512.3"`` or ``"[512.3,498.1]"``.
 
@@ -89,15 +89,15 @@ class Session:
     alone, which is what makes unattended token recovery possible.
     """
 
-    token: Optional[str] = None
-    refresh_token: Optional[str] = None
-    uid: Optional[int] = None
-    active_suid: Optional[int] = None
-    email: Optional[str] = None
-    password_hash: Optional[str] = None
-    api_base: Optional[str] = None
-    country: Optional[str] = None
-    language: Optional[str] = None
+    token: str | None = None
+    refresh_token: str | None = None
+    uid: int | None = None
+    active_suid: int | None = None
+    email: str | None = None
+    password_hash: str | None = None
+    api_base: str | None = None
+    country: str | None = None
+    language: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         """Serialise for persistent storage."""
@@ -114,7 +114,7 @@ class Session:
         }
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "Session":
+    def from_dict(cls, data: dict[str, Any]) -> Session:
         """Rebuild from a previously stored dict."""
         data = data or {}
         return cls(
@@ -146,15 +146,15 @@ class PlusSession:  # pylint: disable=too-many-instance-attributes
     as the same installation.
     """
 
-    token: Optional[str] = None
-    account_id: Optional[str] = None
-    email: Optional[str] = None
-    access_code: Optional[str] = None
-    access_sign: Optional[str] = None
-    client_id: Optional[str] = None
-    api_base: Optional[str] = None
-    country: Optional[str] = None
-    language: Optional[str] = None
+    token: str | None = None
+    account_id: str | None = None
+    email: str | None = None
+    access_code: str | None = None
+    access_sign: str | None = None
+    client_id: str | None = None
+    api_base: str | None = None
+    country: str | None = None
+    language: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         """Serialise for persistent storage."""
@@ -171,7 +171,7 @@ class PlusSession:  # pylint: disable=too-many-instance-attributes
         }
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "PlusSession":
+    def from_dict(cls, data: dict[str, Any]) -> PlusSession:
         """Rebuild from a previously stored dict."""
         data = data or {}
         return cls(**{name: data.get(name) for name in cls().to_dict()})
@@ -193,17 +193,17 @@ class V2Session:  # pylint: disable=too-many-instance-attributes
     signs the phone app out, so the client never logs in on its own.
     """
 
-    access_token: Optional[str] = None
-    access_token_expires_at: Optional[int] = None
-    refresh_token: Optional[str] = None
-    refresh_token_expires_at: Optional[int] = None
-    account_id: Optional[str] = None
-    email: Optional[str] = None
-    client_id: Optional[str] = None
-    api_base: Optional[str] = None
-    country: Optional[str] = None
-    language: Optional[str] = None
-    timezone: Optional[str] = None
+    access_token: str | None = None
+    access_token_expires_at: int | None = None
+    refresh_token: str | None = None
+    refresh_token_expires_at: int | None = None
+    account_id: str | None = None
+    email: str | None = None
+    client_id: str | None = None
+    api_base: str | None = None
+    country: str | None = None
+    language: str | None = None
+    timezone: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         """Serialise for persistent storage."""
@@ -222,7 +222,7 @@ class V2Session:  # pylint: disable=too-many-instance-attributes
         }
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "V2Session":
+    def from_dict(cls, data: dict[str, Any]) -> V2Session:
         """Rebuild from a previously stored dict."""
         data = data or {}
         return cls(**{name: data.get(name) for name in cls().to_dict()})
@@ -237,19 +237,19 @@ class UserProfile:
     attributes each measurement to one of them.
     """
 
-    suid: Optional[int]
-    uid: Optional[int] = None
-    nickname: Optional[str] = None
-    sex: Optional[int] = None
-    birthday: Optional[str] = None
-    height_cm: Optional[float] = None
-    target_weight_kg: Optional[float] = None
-    people_type: Optional[int] = None
-    photo: Optional[str] = None
+    suid: int | None
+    uid: int | None = None
+    nickname: str | None = None
+    sex: int | None = None
+    birthday: str | None = None
+    height_cm: float | None = None
+    target_weight_kg: float | None = None
+    people_type: int | None = None
+    photo: str | None = None
     raw: dict[str, Any] = field(default_factory=dict)
 
     @classmethod
-    def from_api(cls, payload: dict[str, Any]) -> "UserProfile":
+    def from_api(cls, payload: dict[str, Any]) -> UserProfile:
         """Build a :class:`UserProfile` from a ``users[]`` entry."""
         payload = payload or {}
         return cls(
@@ -266,7 +266,7 @@ class UserProfile:
         )
 
     @classmethod
-    def from_plus_api(cls, payload: dict[str, Any]) -> "UserProfile":
+    def from_plus_api(cls, payload: dict[str, Any]) -> UserProfile:
         """
         Build a :class:`UserProfile` from a Fitdays+ ``users[]`` entry.
 
@@ -290,7 +290,7 @@ class UserProfile:
 
     @classmethod
     def from_v2_api(cls, payload: dict[str, Any],
-                    account_id: Optional[str] = None) -> "UserProfile":
+                    account_id: str | None = None) -> UserProfile:
         """
         Build a :class:`UserProfile` from a Fitdays 2.0 ``user/getList`` row.
 
@@ -315,21 +315,21 @@ class UserProfile:
 class ScaleDevice:  # pylint: disable=too-many-instance-attributes
     """A scale bound to the account."""
 
-    device_id: Optional[str]
-    name: Optional[str] = None
-    mac: Optional[str] = None
-    serial: Optional[str] = None
-    model: Optional[str] = None
-    device_type: Optional[int] = None
-    firmware_version: Optional[str] = None
-    hardware_version: Optional[str] = None
+    device_id: str | None
+    name: str | None = None
+    mac: str | None = None
+    serial: str | None = None
+    model: str | None = None
+    device_type: int | None = None
+    firmware_version: str | None = None
+    hardware_version: str | None = None
     measures_heart_rate: bool = False
     offline_measure: bool = False
     raw: dict[str, Any] = field(default_factory=dict)
 
     @classmethod
     def from_api(cls, payload: dict[str, Any],
-                 bindings: Optional[dict[str, dict[str, Any]]] = None) -> "ScaleDevice":
+                 bindings: dict[str, dict[str, Any]] | None = None) -> ScaleDevice:
         """
         Build a :class:`ScaleDevice` from a ``devices[]`` entry.
 
@@ -357,7 +357,7 @@ class ScaleDevice:  # pylint: disable=too-many-instance-attributes
 
     @classmethod
     def from_plus_api(cls, payload: dict[str, Any],
-                      bindings: Optional[dict[str, dict[str, Any]]] = None) -> "ScaleDevice":
+                      bindings: dict[str, dict[str, Any]] | None = None) -> ScaleDevice:
         """
         Build a :class:`ScaleDevice` from a Fitdays+ ``devices[]`` entry.
 
@@ -381,7 +381,7 @@ class ScaleDevice:  # pylint: disable=too-many-instance-attributes
 
 
     @classmethod
-    def from_v2_api(cls, payload: dict[str, Any]) -> "ScaleDevice":
+    def from_v2_api(cls, payload: dict[str, Any]) -> ScaleDevice:
         """Build a :class:`ScaleDevice` from a Fitdays 2.0 ``device/getList`` row."""
         payload = payload or {}
         device_id = payload.get("iotDeviceId")
@@ -404,31 +404,31 @@ class Measurement:  # pylint: disable=too-many-instance-attributes
     derived here (percentage x weight) because the API only sends ratios.
     """
 
-    suid: Optional[int]
-    measured_at: Optional[datetime]
-    weight_kg: Optional[float]
-    weight_lb: Optional[float] = None
-    bmi: Optional[float] = None
-    body_fat_pct: Optional[float] = None
-    subcutaneous_fat_pct: Optional[float] = None
-    visceral_fat: Optional[float] = None
-    muscle_pct: Optional[float] = None
-    skeletal_muscle_pct: Optional[float] = None
-    bone_mass_kg: Optional[float] = None
-    body_water_pct: Optional[float] = None
-    protein_pct: Optional[float] = None
-    bmr: Optional[int] = None
-    body_age: Optional[int] = None
-    heart_rate: Optional[int] = None
-    impedance: Optional[float] = None
-    electrodes: Optional[int] = None
-    height_cm: Optional[float] = None
-    device_id: Optional[str] = None
-    data_id: Optional[str] = None
+    suid: int | None
+    measured_at: datetime | None
+    weight_kg: float | None
+    weight_lb: float | None = None
+    bmi: float | None = None
+    body_fat_pct: float | None = None
+    subcutaneous_fat_pct: float | None = None
+    visceral_fat: float | None = None
+    muscle_pct: float | None = None
+    skeletal_muscle_pct: float | None = None
+    bone_mass_kg: float | None = None
+    body_water_pct: float | None = None
+    protein_pct: float | None = None
+    bmr: int | None = None
+    body_age: int | None = None
+    heart_rate: int | None = None
+    impedance: float | None = None
+    electrodes: int | None = None
+    height_cm: float | None = None
+    device_id: str | None = None
+    data_id: str | None = None
     raw: dict[str, Any] = field(default_factory=dict)
 
     @classmethod
-    def from_api(cls, payload: dict[str, Any]) -> "Measurement":
+    def from_api(cls, payload: dict[str, Any]) -> Measurement:
         """Build a :class:`Measurement` from a ``weight_list[]`` row."""
         payload = payload or {}
         ext = _parse_ext(payload.get("ext_data"))
@@ -465,7 +465,7 @@ class Measurement:  # pylint: disable=too-many-instance-attributes
         )
 
     @classmethod
-    def from_plus_api(cls, payload: dict[str, Any]) -> "Measurement":
+    def from_plus_api(cls, payload: dict[str, Any]) -> Measurement:
         """
         Build a :class:`Measurement` from a Fitdays+ ``weights[]`` row.
 
@@ -481,7 +481,7 @@ class Measurement:  # pylint: disable=too-many-instance-attributes
         grams = _num(payload.get("weight_g"))
         weight = grams / 1000 if grams else _num(payload.get("weight_kg"))
 
-        def metric(key: str, digits: int = 1) -> Optional[float]:
+        def metric(key: str, digits: int = 1) -> float | None:
             return _round(_positive(_num(composition.get(key))), digits)
 
         return cls(
@@ -510,7 +510,7 @@ class Measurement:  # pylint: disable=too-many-instance-attributes
         )
 
     @classmethod
-    def from_v2_api(cls, payload: dict[str, Any]) -> "Measurement":
+    def from_v2_api(cls, payload: dict[str, Any]) -> Measurement:
         """
         Build a :class:`Measurement` from a Fitdays 2.0 ``measureRecord`` row.
 
@@ -524,7 +524,7 @@ class Measurement:  # pylint: disable=too-many-instance-attributes
         composition = payload.get("bodyCompositionInfo")
         composition = composition if isinstance(composition, dict) else {}
 
-        def metric(key: str, digits: int = 1) -> Optional[float]:
+        def metric(key: str, digits: int = 1) -> float | None:
             return _round(_positive(_num(composition.get(key))), digits)
 
         device_id = payload.get("iotDeviceId")
@@ -550,34 +550,34 @@ class Measurement:  # pylint: disable=too-many-instance-attributes
             raw=payload,
         )
 
-    def _mass_from_pct(self, percentage: Optional[float]) -> Optional[float]:
+    def _mass_from_pct(self, percentage: float | None) -> float | None:
         """Convert one of the ratio metrics into kilograms."""
         if percentage is None or not self.weight_kg:
             return None
         return round(percentage * self.weight_kg / 100, 2)
 
     @property
-    def body_fat_kg(self) -> Optional[float]:
+    def body_fat_kg(self) -> float | None:
         """Fat mass in kilograms."""
         return self._mass_from_pct(self.body_fat_pct)
 
     @property
-    def muscle_mass_kg(self) -> Optional[float]:
+    def muscle_mass_kg(self) -> float | None:
         """Muscle mass in kilograms."""
         return self._mass_from_pct(self.muscle_pct)
 
     @property
-    def skeletal_muscle_kg(self) -> Optional[float]:
+    def skeletal_muscle_kg(self) -> float | None:
         """Skeletal muscle mass in kilograms."""
         return self._mass_from_pct(self.skeletal_muscle_pct)
 
     @property
-    def body_water_kg(self) -> Optional[float]:
+    def body_water_kg(self) -> float | None:
         """Total body water in kilograms."""
         return self._mass_from_pct(self.body_water_pct)
 
     @property
-    def protein_kg(self) -> Optional[float]:
+    def protein_kg(self) -> float | None:
         """Protein mass in kilograms."""
         return self._mass_from_pct(self.protein_pct)
 
@@ -608,24 +608,24 @@ _CIRCUMFERENCE_KEYS = {
 class BodyCircumference:  # pylint: disable=too-many-instance-attributes
     """One set of tape measurements. ``None`` means that part was not measured."""
 
-    suid: Optional[int]
-    measured_at: Optional[datetime]
-    neck_cm: Optional[float] = None
-    shoulder_cm: Optional[float] = None
-    chest_cm: Optional[float] = None
-    waist_cm: Optional[float] = None
-    hip_cm: Optional[float] = None
-    head_cm: Optional[float] = None
-    left_arm_cm: Optional[float] = None
-    right_arm_cm: Optional[float] = None
-    left_thigh_cm: Optional[float] = None
-    right_thigh_cm: Optional[float] = None
-    left_calf_cm: Optional[float] = None
-    right_calf_cm: Optional[float] = None
+    suid: int | None
+    measured_at: datetime | None
+    neck_cm: float | None = None
+    shoulder_cm: float | None = None
+    chest_cm: float | None = None
+    waist_cm: float | None = None
+    hip_cm: float | None = None
+    head_cm: float | None = None
+    left_arm_cm: float | None = None
+    right_arm_cm: float | None = None
+    left_thigh_cm: float | None = None
+    right_thigh_cm: float | None = None
+    left_calf_cm: float | None = None
+    right_calf_cm: float | None = None
     raw: dict[str, Any] = field(default_factory=dict)
 
     @classmethod
-    def from_v2_api(cls, payload: dict[str, Any]) -> "BodyCircumference":
+    def from_v2_api(cls, payload: dict[str, Any]) -> BodyCircumference:
         """Build from a Fitdays 2.0 ``bodyCirc/measureRecord/getList`` row.
 
         The cloud sends 0 for a part that was not measured. ``createdAt`` is a
@@ -653,7 +653,7 @@ class SyncResult:
     raw: dict[str, Any] = field(default_factory=dict)
 
     @classmethod
-    def from_api(cls, payload: dict[str, Any]) -> "SyncResult":
+    def from_api(cls, payload: dict[str, Any]) -> SyncResult:
         """Build a :class:`SyncResult` from a sync response ``data`` block."""
         payload = payload or {}
         bindings = {
@@ -667,7 +667,7 @@ class SyncResult:
         ]
         measurements = [Measurement.from_api(row) for row in rows]
         measurements.sort(
-            key=lambda m: m.measured_at or datetime.min.replace(tzinfo=timezone.utc),
+            key=lambda m: m.measured_at or datetime.min.replace(tzinfo=UTC),
             reverse=True,
         )
         return cls(
@@ -687,7 +687,7 @@ class SyncResult:
 
     @classmethod
     def from_plus_api(cls, payload: dict[str, Any],
-                      users: Optional[list[dict[str, Any]]] = None) -> "SyncResult":
+                      users: list[dict[str, Any]] | None = None) -> SyncResult:
         """
         Build a :class:`SyncResult` from a Fitdays+ sync ``data`` block.
 
@@ -711,7 +711,7 @@ class SyncResult:
             if isinstance(row, dict) and row.get("data_id") not in deleted
         ]
         measurements.sort(
-            key=lambda m: m.measured_at or datetime.min.replace(tzinfo=timezone.utc),
+            key=lambda m: m.measured_at or datetime.min.replace(tzinfo=UTC),
             reverse=True,
         )
         user_rows = payload.get("users") if payload.get("users") is not None else users
@@ -734,16 +734,16 @@ class SyncResult:
     def from_v2_api(
         cls,
         records: list[dict[str, Any]],
-        users: Optional[list[dict[str, Any]]] = None,
-        devices: Optional[list[dict[str, Any]]] = None,
-        account_id: Optional[str] = None,
-    ) -> "SyncResult":
+        users: list[dict[str, Any]] | None = None,
+        devices: list[dict[str, Any]] | None = None,
+        account_id: str | None = None,
+    ) -> SyncResult:
         """Build a :class:`SyncResult` from Fitdays 2.0 list rows."""
         measurements = [
             Measurement.from_v2_api(row) for row in (records or []) if isinstance(row, dict)
         ]
         measurements.sort(
-            key=lambda m: m.measured_at or datetime.min.replace(tzinfo=timezone.utc),
+            key=lambda m: m.measured_at or datetime.min.replace(tzinfo=UTC),
             reverse=True,
         )
         return cls(
@@ -761,13 +761,13 @@ class SyncResult:
             raw={"records": records, "users": users, "devices": devices},
         )
 
-    def for_profile(self, suid: Optional[int]) -> list[Measurement]:
+    def for_profile(self, suid: int | None) -> list[Measurement]:
         """Measurements belonging to one member profile, newest first."""
         if suid is None:
             return list(self.measurements)
         return [m for m in self.measurements if str(m.suid) == str(suid)]
 
-    def latest(self, suid: Optional[int] = None) -> Optional[Measurement]:
+    def latest(self, suid: int | None = None) -> Measurement | None:
         """The most recent measurement, optionally for one profile."""
         rows = self.for_profile(suid)
         return rows[0] if rows else None
